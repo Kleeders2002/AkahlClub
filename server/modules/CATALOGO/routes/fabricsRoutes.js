@@ -54,4 +54,42 @@ router.put('/:id', authMiddleware, _adminMiddleware, fabricController.updateFabr
  */
 router.delete('/:id', authMiddleware, _adminMiddleware, fabricController.deleteFabric);
 
+// ============================================================
+//  BATCH OPERATIONS - Operaciones Masivas
+// ============================================================
+
+/**
+ * @route   POST /api/catalogo/fabrics/batch
+ * @desc    Crear múltiples telas a la vez
+ * @access  Admin only
+ * Body: {
+ *   id_coleccion: number,
+ *   codigos: string[],
+ *   precio_por_yarda: number,
+ *   descuento?: number
+ * }
+ */
+router.post('/batch', authMiddleware, _adminMiddleware, fabricController.createFabricsBatch);
+
+/**
+ * @route   PUT /api/catalogo/fabrics/batch
+ * @desc    Actualizar múltiples telas a la vez
+ * @access  Admin only
+ * Body: {
+ *   ids: number[],
+ *   id_coleccion?: number,
+ *   precio_por_yarda?: number,
+ *   descuento?: number
+ * }
+ */
+router.put('/batch', authMiddleware, _adminMiddleware, fabricController.updateFabricsBatch);
+
+/**
+ * @route   DELETE /api/catalogo/fabrics/batch
+ * @desc    Eliminar múltiples telas a la vez
+ * @access  Admin only
+ * Body: { ids: number[] }
+ */
+router.delete('/batch', authMiddleware, _adminMiddleware, fabricController.deleteFabricsBatch);
+
 module.exports = router;

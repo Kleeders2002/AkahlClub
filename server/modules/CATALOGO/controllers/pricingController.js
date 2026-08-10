@@ -106,10 +106,7 @@ exports.calculatePrice = async (req, res) => {
     const {
       tipo_prenda_codigo,
       id_tela,
-      codigo_tela,
-      guardar_cotizacion = false,
-      usuario_email,
-      usuario_nombre
+      codigo_tela
     } = req.body
 
     // Validaciones
@@ -212,28 +209,6 @@ exports.calculatePrice = async (req, res) => {
       }
     }
 
-    // Guardar cotización si se solicita
-    if (guardar_cotizacion) {
-      const cotizacion = await prisma.cotizacion.create({
-        data: {
-          id_tela: tela.id_tela,
-          id_tipo_prenda: tipoPrenda.id_tipo_prenda,
-          precio_calculado: resultado.precio_final,
-          costo_tela: resultado.desglose.costo_tela,
-          gastos_fijos: resultado.desglose.gastos_fijos,
-          markup_aplicado: resultado.desglose.markup,
-          yardas_usadas: resultado.desglose.yardas_requeridas,
-          usuario_email,
-          usuario_nombre
-        }
-      })
-
-      resultado.cotizacion_guardada = {
-        id: cotizacion.id_cotizacion,
-        fecha: cotizacion.createdAt
-      }
-    }
-
     res.json({
       success: true,
       data: resultado
@@ -243,53 +218,6 @@ exports.calculatePrice = async (req, res) => {
     res.status(500).json({
       success: false,
       message: 'Error calculating price'
-    })
-  }
-}
-
-/**
- * Obtener historial de cotizaciones (ADMIN only)
- * @route GET /api/pricing/quotations
- */
-exports.getQuotations = async (req, res) => {
-  try {
-    const { limit = 50, offset = 0, email } = req.query
-
-    const where = email ? { usuario_email: email } : {}
-
-    const cotizaciones = await prisma.cotizacion.findMany({
-      where,
-      include: {
-        tela: {
-          include: {
-            coleccion: {
-              include: {
-                marca: true
-              }
-            }
-          }
-        },
-        tipo_prenda: true
-      },
-      orderBy: { createdAt: 'desc' },
-      take: parseInt(limit),
-      skip: parseInt(offset)
-    })
-
-    const total = await prisma.cotizacion.count({ where })
-
-    res.json({
-      success: true,
-      count: cotizaciones.length,
-      total,
-      offset: parseInt(offset),
-      data: cotizaciones
-    })
-  } catch (error) {
-    console.error('Error fetching quotations:', error)
-    res.status(500).json({
-      success: false,
-      message: 'Error fetching quotations'
     })
   }
 }

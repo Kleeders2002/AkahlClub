@@ -30,9 +30,12 @@
  * └── /api/members/*           - Gestión de miembros
  *
  * 🧵 CATÁLOGO (AKAHL Atelier):
- * ├── /api/catalogo/auth/*     - Autenticación por PIN
- * ├── /api/catalogo/fabrics/*  - Gestión de telas
- * └── /api/catalogo/pricing/*  - Precios y cotizaciones
+ * ├── /api/catalogo/auth/*           - Autenticación por PIN
+ * ├── /api/catalogo/marcas/*         - Gestión de marcas
+ * ├── /api/catalogo/colecciones/*    - Gestión de colecciones
+ * ├── /api/catalogo/fabrics/*        - Gestión de telas (incluye batch)
+ * ├── /api/catalogo/multiplicadores/* - Gestión de multiplicadores
+ * └── /api/catalogo/pricing/*        - Precios y cálculos
  */
 
 const express = require('express');
@@ -56,6 +59,9 @@ const vipStripeWebhookRouter = require('./modules/VIP/routes/stripeWebhookRouter
 const catalogoAuthRoutes = require('./modules/CATALOGO/routes/authRoutes');
 const catalogoFabricsRoutes = require('./modules/CATALOGO/routes/fabricsRoutes');
 const catalogoPricingRoutes = require('./modules/CATALOGO/routes/pricingRoutes');
+const catalogoMarcasRoutes = require('./modules/CATALOGO/routes/marcasRoutes');
+const catalogoColeccionesRoutes = require('./modules/CATALOGO/routes/coleccionesRoutes');
+const catalogoMultiplicadoresRoutes = require('./modules/CATALOGO/routes/multiplicadorRoutes');
 
 // ============================================
 // 🔧 CONFIGURACIÓN DEL SERVIDOR
@@ -120,7 +126,11 @@ app.get('/', (req, res) => {
       catalogo: {
         base: '/api/catalogo',
         auth: '/api/catalogo/auth/verify-pin',
+        marcas: '/api/catalogo/marcas/*',
+        colecciones: '/api/catalogo/colecciones/*',
         fabrics: '/api/catalogo/fabrics/*',
+        'fabrics/batch': '/api/catalogo/fabrics/batch',
+        multiplicadores: '/api/catalogo/multiplicadores/*',
         pricing: '/api/catalogo/pricing/*'
       }
     }
@@ -144,10 +154,19 @@ app.use('/api/members', vipMembersRoutes);
 // Autenticación por PIN exclusiva del Catálogo
 app.use('/api/catalogo/auth', catalogoAuthRoutes);
 
-// Gestión de telas
+// Gestión de marcas
+app.use('/api/catalogo/marcas', catalogoMarcasRoutes);
+
+// Gestión de colecciones
+app.use('/api/catalogo/colecciones', catalogoColeccionesRoutes);
+
+// Gestión de telas (incluye operaciones batch)
 app.use('/api/catalogo/fabrics', catalogoFabricsRoutes);
 
-// Precios y cotizaciones
+// Gestión de multiplicadores (tipos de prenda)
+app.use('/api/catalogo/multiplicadores', catalogoMultiplicadoresRoutes);
+
+// Precios y cálculos
 app.use('/api/catalogo/pricing', catalogoPricingRoutes);
 
 // ============================================
@@ -174,9 +193,12 @@ app.listen(PORT, () => {
 ║    /api/stripe         - Pagos Stripe                   ║
 ║                                                          ║
 ║  CATÁLOGO:                                              ║
-║    /api/catalogo/auth  - Auth por PIN                   ║
-║    /api/catalogo/fabrics - Telas                       ║
-║    /api/catalogo/pricing - Precios                     ║
+║    /api/catalogo/auth       - Auth por PIN              ║
+║    /api/catalogo/marcas     - Marcas                    ║
+║    /api/catalogo/colecciones - Colecciones              ║
+║    /api/catalogo/fabrics    - Telas (+ batch)           ║
+║    /api/catalogo/multiplicadores - Multiplicadores      ║
+║    /api/catalogo/pricing    - Precios                   ║
 ╚════════════════════════════════════════════════════════════╝
   `);
 });
