@@ -1,6 +1,6 @@
 /**
  * 🏷️ MARCA CONTROLLER - CATÁLOGO (AKAHL ATELIER)
- * Lógica de negocio para marcas de tela
+ * Lógica de negocio para gestión de marcas de tela
  *
  * Este módulo es exclusivo del CATÁLOGO
  */
@@ -69,7 +69,7 @@ exports.getMarcaById = async (req, res) => {
       data: marca
     });
   } catch (error) {
-    console.error('Error fetching marca:', error);
+    console.error('Error fetching marca by id:', error);
     res.status(500).json({
       success: false,
       message: 'Error fetching marca'
@@ -86,21 +86,14 @@ exports.createMarca = async (req, res) => {
     const { nombre } = req.body;
 
     // Validaciones
-    if (!nombre || nombre.trim() === '') {
+    if (!nombre) {
       return res.status(400).json({
         success: false,
-        message: 'nombre is required'
+        message: 'Missing required field: nombre'
       });
     }
 
-    if (nombre.length > 100) {
-      return res.status(400).json({
-        success: false,
-        message: 'nombre must be 100 characters or less'
-      });
-    }
-
-    // Verificar si ya existe una marca con el mismo nombre
+    // Verificar que no exista una marca con el mismo nombre
     const existing = await prisma.marca.findFirst({
       where: { nombre: nombre.trim() }
     });
@@ -113,9 +106,7 @@ exports.createMarca = async (req, res) => {
     }
 
     const marca = await prisma.marca.create({
-      data: {
-        nombre: nombre.trim()
-      }
+      data: { nombre: nombre.trim() }
     });
 
     res.status(201).json({
@@ -140,21 +131,6 @@ exports.updateMarca = async (req, res) => {
     const { id } = req.params;
     const { nombre } = req.body;
 
-    // Validaciones
-    if (!nombre || nombre.trim() === '') {
-      return res.status(400).json({
-        success: false,
-        message: 'nombre is required'
-      });
-    }
-
-    if (nombre.length > 100) {
-      return res.status(400).json({
-        success: false,
-        message: 'nombre must be 100 characters or less'
-      });
-    }
-
     // Verificar que la marca existe
     const existing = await prisma.marca.findUnique({
       where: { id_marca: parseInt(id) }
@@ -167,26 +143,23 @@ exports.updateMarca = async (req, res) => {
       });
     }
 
-    // Verificar si ya existe otra marca con el mismo nombre
-    const duplicate = await prisma.marca.findFirst({
-      where: {
-        nombre: nombre.trim(),
-        id_marca: { not: parseInt(id) }
-      }
-    });
-
-    if (duplicate) {
-      return res.status(400).json({
-        success: false,
-        message: 'A marca with this name already exists'
+    // Si se está cambiando el nombre, verificar unicidad
+    if (nombre && nombre !== existing.nombre) {
+      const duplicate = await prisma.marca.findFirst({
+        where: { nombre: nombre.trim() }
       });
+
+      if (duplicate) {
+        return res.status(400).json({
+          success: false,
+          message: 'A marca with this name already exists'
+        });
+      }
     }
 
     const marca = await prisma.marca.update({
       where: { id_marca: parseInt(id) },
-      data: {
-        nombre: nombre.trim()
-      }
+      data: nombre ? { nombre: nombre.trim() } : {}
     });
 
     res.json({
@@ -210,25 +183,12 @@ exports.deleteMarca = async (req, res) => {
   try {
     const { id } = req.params;
 
-    // Verificar que la marca existe
-    const marca = await prisma.marca.findUnique({
-      where: { id_marca: parseInt(id) },
-      include: {
-        _count: {
-          select: { colecciones: true }
-        }
-      }
+    // Verificar que no haya colecciones asociadas
+    const coleccionesCount = await prisma.coleccion.count({
+      where: { id_marca: parseInt(id) }
     });
 
-    if (!marca) {
-      return res.status(404).json({
-        success: false,
-        message: 'Marca not found'
-      });
-    }
-
-    // Verificar que no tenga colecciones asociadas
-    if (marca._count.colecciones > 0) {
+    if (coleccionesCount > 0) {
       return res.status(400).json({
         success: false,
         message: 'Cannot delete marca with existing colecciones'

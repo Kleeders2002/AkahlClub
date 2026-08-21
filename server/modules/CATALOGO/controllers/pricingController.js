@@ -106,7 +106,10 @@ exports.calculatePrice = async (req, res) => {
     const {
       tipo_prenda_codigo,
       id_tela,
-      codigo_tela
+      codigo_tela,
+      guardar_cotizacion = false,
+      usuario_email,
+      usuario_nombre
     } = req.body
 
     // Validaciones
@@ -209,6 +212,28 @@ exports.calculatePrice = async (req, res) => {
       }
     }
 
+    // Guardar cotización si se solicita
+    if (guardar_cotizacion) {
+      const cotizacion = await prisma.cotizacion.create({
+        data: {
+          id_tela: tela.id_tela,
+          id_tipo_prenda: tipoPrenda.id_tipo_prenda,
+          precio_calculado: resultado.precio_final,
+          costo_tela: resultado.desglose.costo_tela,
+          gastos_fijos: resultado.desglose.gastos_fijos,
+          markup_aplicado: resultado.desglose.markup,
+          yardas_usadas: resultado.desglose.yardas_requeridas,
+          usuario_email,
+          usuario_nombre
+        }
+      })
+
+      resultado.cotizacion_guardada = {
+        id: cotizacion.id_cotizacion,
+        fecha: cotizacion.createdAt
+      }
+    }
+
     res.json({
       success: true,
       data: resultado
@@ -218,6 +243,53 @@ exports.calculatePrice = async (req, res) => {
     res.status(500).json({
       success: false,
       message: 'Error calculating price'
+    })
+  }
+}
+
+/**
+ * Obtener historial de cotizaciones (ADMIN only)
+ * @route GET /api/pricing/quotations
+ */
+exports.getQuotations = async (req, res) => {
+  try {
+    const { limit = 50, offset = 0, email } = req.query
+
+    const where = email ? { usuario_email: email } : {}
+
+    const cotizaciones = await prisma.cotizacion.findMany({
+      where,
+      include: {
+        tela: {
+          include: {
+            coleccion: {
+              include: {
+                marca: true
+              }
+            }
+          }
+        },
+        tipo_prenda: true
+      },
+      orderBy: { createdAt: 'desc' },
+      take: parseInt(limit),
+      skip: parseInt(offset)
+    })
+
+    const total = await prisma.cotizacion.count({ where })
+
+    res.json({
+      success: true,
+      count: cotizaciones.length,
+      total,
+      offset: parseInt(offset),
+      data: cotizaciones
+    })
+  } catch (error) {
+    console.error('Error fetching quotations:', error)
+    res.status(500).json({
+      success: false,
+      message: 'Error fetching quotations'
     })
   }
 }
@@ -403,6 +475,133 @@ exports.getPublicCatalog = async (req, res) => {
     res.status(500).json({
       success: false,
       message: 'Error fetching public catalog'
+    })
+  }
+}
+
+/**
+ * Obtener multiplicadores (tipos de prenda simplificados)
+ * @route GET /api/multiplicadores
+ * Formato simplificado SIN codigo, createdAt, updatedAt
+ */
+exports.getMultiplicadores = async (req, res) => {
+  try {
+    const tiposPrenda = await prisma.tipoPrenda.findMany({
+      orderBy: { id_tipo_prenda: 'asc' }
+    })
+
+    // Mapear a formato simplificado
+    const multiplicadores = tiposPrenda.map(t => ({
+      id: t.id_tipo_prenda,
+      nombre: t.nombre,
+      yardas_requeridas: parseFloat(t.yardas_requeridas),
+      costo_manufactura: parseFloat(t.costo_manufactura),
+      costo_envio: parseFloat(t.costo_envio),
+      costo_forro: parseFloat(t.costo_forro),
+      markup: parseFloat(t.markup)
+    }))
+
+    res.json({
+      success: true,
+      count: multiplicadores.length,
+      data: multiplicadores
+    })
+  } catch (error) {
+    console.error('Error fetching multiplicadores:', error)
+    res.status(500).json({
+      success: false,
+      message: 'Error fetching multiplicadores'
+    })
+  }
+}
+
+/**
+ * Actualizar múltiples multiplicadores (ADMIN only)
+ * @route POST /api/multiplicadores
+ * Solo actualiza campos enviados
+ */
+exports.updateMultiplicadores = async (req, res) => {
+  try {
+    const { multiplicadores } = req.body
+
+    if (!multiplicadores || !Array.isArray(multiplicadores)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid multiplicadores structure. Expected array.'
+      })
+    }
+
+    const updated = []
+    const errors = []
+
+    for (const multiplicador of multiplicadores) {
+      const { id_tipo_prenda, yardas_requeridas, costo_manufactura, costo_envio, costo_forro, markup } = multiplicador
+
+      if (!id_tipo_prenda) {
+        errors.push({
+          item: multiplicador,
+          message: 'Missing id_tipo_prenda'
+        })
+        continue
+      }
+
+      try {
+        // Verificar que existe
+        const existing = await prisma.tipoPrenda.findUnique({
+          where: { id_tipo_prenda }
+        })
+
+        if (!existing) {
+          errors.push({
+            id_tipo_prenda,
+            message: 'TipoPrenda not found'
+          })
+          continue
+        }
+
+        // Preparar datos de actualización (solo campos enviados)
+        const updateData = {}
+        if (yardas_requeridas !== undefined) updateData.yardas_requeridas = yardas_requeridas
+        if (costo_manufactura !== undefined) updateData.costo_manufactura = costo_manufactura
+        if (costo_envio !== undefined) updateData.costo_envio = costo_envio
+        if (costo_forro !== undefined) updateData.costo_forro = costo_forro
+        if (markup !== undefined) updateData.markup = markup
+
+        const resultado = await prisma.tipoPrenda.update({
+          where: { id_tipo_prenda },
+          data: updateData
+        })
+
+        // Mapear a formato simplificado
+        updated.push({
+          id: resultado.id_tipo_prenda,
+          nombre: resultado.nombre,
+          yardas_requeridas: parseFloat(resultado.yardas_requeridas),
+          costo_manufactura: parseFloat(resultado.costo_manufactura),
+          costo_envio: parseFloat(resultado.costo_envio),
+          costo_forro: parseFloat(resultado.costo_forro),
+          markup: parseFloat(resultado.markup)
+        })
+      } catch (err) {
+        errors.push({
+          id_tipo_prenda,
+          message: err.message
+        })
+      }
+    }
+
+    res.json({
+      success: true,
+      updated: updated.length,
+      total: multiplicadores.length,
+      data: updated,
+      errors
+    })
+  } catch (error) {
+    console.error('Error updating multiplicadores:', error)
+    res.status(500).json({
+      success: false,
+      message: 'Error updating multiplicadores'
     })
   }
 }

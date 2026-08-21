@@ -262,6 +262,18 @@ exports.updateFabric = async (req, res) => {
  */
 exports.deleteFabric = async (req, res) => {
   try {
+    // Verificar que no haya cotizaciones asociadas
+    const cotizacionesCount = await prisma.cotizacion.count({
+      where: { id_tela: parseInt(req.params.id) }
+    })
+
+    if (cotizacionesCount > 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Cannot delete fabric with existing quotations'
+      })
+    }
+
     await prisma.tela.delete({
       where: { id_tela: parseInt(req.params.id) }
     })
@@ -286,37 +298,18 @@ exports.deleteFabric = async (req, res) => {
 }
 
 /**
- * Crear múltiples telas (ADMIN only) - BATCH
+ * Crear múltiples telas (BATCH) - ADMIN only
  * @route POST /api/fabrics/batch
  */
 exports.createFabricsBatch = async (req, res) => {
   try {
-    const {
-      id_coleccion,
-      codigos,
-      precio_por_yarda,
-      descuento = 0
-    } = req.body
+    const { id_coleccion, codigos, precio_por_yarda, descuento = 0 } = req.body
 
     // Validaciones
-    if (!id_coleccion) {
+    if (!id_coleccion || !codigos || !Array.isArray(codigos) || !precio_por_yarda) {
       return res.status(400).json({
         success: false,
-        message: 'Missing required field: id_coleccion'
-      })
-    }
-
-    if (!codigos || !Array.isArray(codigos) || codigos.length === 0) {
-      return res.status(400).json({
-        success: false,
-        message: 'codigos must be a non-empty array'
-      })
-    }
-
-    if (!precio_por_yarda) {
-      return res.status(400).json({
-        success: false,
-        message: 'Missing required field: precio_por_yarda'
+        message: 'Missing required fields: id_coleccion, codigos (array), precio_por_yarda'
       })
     }
 
@@ -332,26 +325,15 @@ exports.createFabricsBatch = async (req, res) => {
       })
     }
 
-    // Calcular precio neto
-    const precio_neto = precio_por_yarda * (1 - descuento)
-
-    // Procesar cada código
-    const results = []
+    const created = []
     const errors = []
 
+    // Procesar cada código
     for (const codigo of codigos) {
-      const codigoUpper = codigo.trim().toUpperCase()
-
-      if (!codigoUpper) {
-        errors.push({
-          codigo: codigo || '(empty)',
-          message: 'Código vacío'
-        })
-        continue
-      }
-
       try {
-        // Verificar si ya existe una tela con este código
+        const codigoUpper = codigo.trim().toUpperCase()
+
+        // Verificar si ya existe
         const existing = await prisma.tela.findFirst({
           where: { codigo: codigoUpper }
         })
@@ -364,6 +346,8 @@ exports.createFabricsBatch = async (req, res) => {
           continue
         }
 
+        const precio_neto = precio_por_yarda * (1 - descuento)
+
         const tela = await prisma.tela.create({
           data: {
             id_coleccion,
@@ -371,30 +355,23 @@ exports.createFabricsBatch = async (req, res) => {
             precio_por_yarda,
             descuento,
             precio_neto
-          },
-          include: {
-            coleccion: {
-              include: {
-                marca: true
-              }
-            }
           }
         })
 
-        results.push(tela)
-      } catch (error) {
+        created.push(tela)
+      } catch (err) {
         errors.push({
-          codigo: codigoUpper,
-          message: error.message || 'Error al crear tela'
+          codigo: codigo,
+          message: err.message
         })
       }
     }
 
-    res.status(results.length > 0 ? 201 : 207).json({
-      success: results.length > 0,
-      created: results.length,
+    res.status(201).json({
+      success: true,
+      created: created.length,
       total: codigos.length,
-      data: results,
+      data: created,
       errors
     })
   } catch (error) {
@@ -407,115 +384,77 @@ exports.createFabricsBatch = async (req, res) => {
 }
 
 /**
- * Actualizar múltiples telas (ADMIN only) - BATCH
+ * Actualizar múltiples telas (BATCH) - ADMIN only
  * @route PUT /api/fabrics/batch
  */
 exports.updateFabricsBatch = async (req, res) => {
   try {
-    const {
-      ids,
-      id_coleccion,
-      precio_por_yarda,
-      descuento
-    } = req.body
+    const { ids, precio_por_yarda, descuento } = req.body
 
     // Validaciones
     if (!ids || !Array.isArray(ids) || ids.length === 0) {
       return res.status(400).json({
         success: false,
-        message: 'ids must be a non-empty array'
+        message: 'Missing required field: ids (array)'
       })
     }
 
-    if (!id_coleccion && !precio_por_yarda && !descuento) {
+    if (precio_por_yarda === undefined && descuento === undefined) {
       return res.status(400).json({
         success: false,
-        message: 'At least one field to update must be provided (id_coleccion, precio_por_yarda, or descuento)'
+        message: 'At least one field to update must be provided (precio_por_yarda or descuento)'
       })
     }
 
-    // Si se proporciona id_coleccion, verificar que existe
-    if (id_coleccion) {
-      const coleccion = await prisma.coleccion.findUnique({
-        where: { id_coleccion }
-      })
-
-      if (!coleccion) {
-        return res.status(400).json({
-          success: false,
-          message: 'Collection not found'
-        })
-      }
-    }
-
-    // Preparar datos de actualización
-    const updateData = {}
-    if (id_coleccion !== undefined) updateData.id_coleccion = id_coleccion
-
-    // Procesar cada ID
-    const results = []
+    const updated = []
     const errors = []
 
+    // Procesar cada ID
     for (const id of ids) {
       try {
-        const idNum = parseInt(id)
-
-        // Verificar que la tela existe
         const existing = await prisma.tela.findUnique({
-          where: { id_tela: idNum }
+          where: { id_tela: parseInt(id) }
         })
 
         if (!existing) {
           errors.push({
-            id: id,
-            message: 'Tela no encontrada'
+            id,
+            message: 'Tela not found'
           })
           continue
         }
 
-        // Calcular updateData específico para esta tela
-        const specificUpdateData = { ...updateData }
-
+        const updateData = {}
         if (precio_por_yarda !== undefined) {
-          specificUpdateData.precio_por_yarda = precio_por_yarda
+          updateData.precio_por_yarda = precio_por_yarda
           const descuentoValue = descuento !== undefined ? descuento : existing.descuento
-          specificUpdateData.precio_neto = precio_por_yarda * (1 - descuentoValue)
+          updateData.precio_neto = precio_por_yarda * (1 - descuentoValue)
         }
-
         if (descuento !== undefined) {
-          specificUpdateData.descuento = descuento
-          if (precio_por_yarda === undefined) {
-            const precioValue = existing.precio_por_yarda
-            specificUpdateData.precio_neto = precioValue * (1 - descuento)
-          }
+          updateData.descuento = descuento
+          const precioValue = precio_por_yarda !== undefined ? precio_por_yarda : existing.precio_por_yarda
+          updateData.precio_neto = precioValue * (1 - descuento)
         }
 
         const tela = await prisma.tela.update({
-          where: { id_tela: idNum },
-          data: specificUpdateData,
-          include: {
-            coleccion: {
-              include: {
-                marca: true
-              }
-            }
-          }
+          where: { id_tela: parseInt(id) },
+          data: updateData
         })
 
-        results.push(tela)
-      } catch (error) {
+        updated.push(tela)
+      } catch (err) {
         errors.push({
-          id: id,
-          message: error.message || 'Error al actualizar tela'
+          id,
+          message: err.message
         })
       }
     }
 
     res.json({
-      success: results.length > 0,
-      updated: results.length,
+      success: true,
+      updated: updated.length,
       total: ids.length,
-      data: results,
+      data: updated,
       errors
     })
   } catch (error) {
@@ -528,7 +467,7 @@ exports.updateFabricsBatch = async (req, res) => {
 }
 
 /**
- * Eliminar múltiples telas (ADMIN only) - BATCH
+ * Eliminar múltiples telas (BATCH) - ADMIN only
  * @route DELETE /api/fabrics/batch
  */
 exports.deleteFabricsBatch = async (req, res) => {
@@ -539,46 +478,57 @@ exports.deleteFabricsBatch = async (req, res) => {
     if (!ids || !Array.isArray(ids) || ids.length === 0) {
       return res.status(400).json({
         success: false,
-        message: 'ids must be a non-empty array'
+        message: 'Missing required field: ids (array)'
       })
     }
 
-    // Procesar cada ID
     const deleted = []
     const errors = []
 
+    // Procesar cada ID
     for (const id of ids) {
       try {
-        const idNum = parseInt(id)
+        // Verificar cotizaciones asociadas
+        const cotizacionesCount = await prisma.cotizacion.count({
+          where: { id_tela: parseInt(id) }
+        })
 
-        // Verificar que la tela existe
+        if (cotizacionesCount > 0) {
+          errors.push({
+            id,
+            message: 'Cannot delete fabric with existing quotations'
+          })
+          continue
+        }
+
         const tela = await prisma.tela.findUnique({
-          where: { id_tela: idNum }
+          where: { id_tela: parseInt(id) },
+          select: { id_tela: true, codigo: true }
         })
 
         if (!tela) {
           errors.push({
-            id: id,
-            message: 'Tela no encontrada'
+            id,
+            message: 'Tela not found'
           })
           continue
         }
 
         await prisma.tela.delete({
-          where: { id_tela: idNum }
+          where: { id_tela: parseInt(id) }
         })
 
-        deleted.push({ id: idNum, codigo: tela.codigo })
-      } catch (error) {
+        deleted.push({ id: tela.id_tela, codigo: tela.codigo })
+      } catch (err) {
         errors.push({
-          id: id,
-          message: error.message || 'Error al eliminar tela'
+          id,
+          message: err.message
         })
       }
     }
 
     res.json({
-      success: deleted.length > 0,
+      success: true,
       deleted: deleted.length,
       total: ids.length,
       data: deleted,

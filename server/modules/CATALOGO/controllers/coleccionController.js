@@ -1,6 +1,6 @@
 /**
  * 📚 COLECCION CONTROLLER - CATÁLOGO (AKAHL ATELIER)
- * Lógica de negocio para colecciones de tela
+ * Lógica de negocio para gestión de colecciones de tela
  *
  * Este módulo es exclusivo del CATÁLOGO
  */
@@ -8,7 +8,7 @@
 const { prisma } = require('../../../config/database');
 
 /**
- * Obtener todas las colecciones con sus marcas
+ * Obtener todas las colecciones
  * @route GET /api/catalogo/colecciones
  */
 exports.getAllColecciones = async (req, res) => {
@@ -39,13 +39,13 @@ exports.getAllColecciones = async (req, res) => {
 
 /**
  * Obtener colecciones de una marca específica
- * @route GET /api/catalogo/marcas/:marcaId/colecciones
+ * @route GET /api/catalogo/colecciones/marcas/:marcaId/colecciones
  */
 exports.getColeccionesByMarca = async (req, res) => {
   try {
     const { marcaId } = req.params;
 
-    // Verificar que la marca existe
+    // Obtener la marca para obtener su nombre
     const marca = await prisma.marca.findUnique({
       where: { id_marca: parseInt(marcaId) }
     });
@@ -95,7 +95,11 @@ exports.getColeccionById = async (req, res) => {
       include: {
         marca: true,
         telas: {
-          orderBy: { codigo: 'asc' }
+          select: {
+            id_tela: true,
+            codigo: true,
+            precio_por_yarda: true
+          }
         }
       }
     });
@@ -112,7 +116,7 @@ exports.getColeccionById = async (req, res) => {
       data: coleccion
     });
   } catch (error) {
-    console.error('Error fetching coleccion:', error);
+    console.error('Error fetching coleccion by id:', error);
     res.status(500).json({
       success: false,
       message: 'Error fetching coleccion'
@@ -121,8 +125,8 @@ exports.getColeccionById = async (req, res) => {
 };
 
 /**
- * Crear nueva colección (ADMIN only)
- * @route POST /api/catalogo/marcas/:marcaId/colecciones
+ * Crear colección para una marca (ADMIN only)
+ * @route POST /api/catalogo/colecciones/marcas/:marcaId/colecciones
  */
 exports.createColeccion = async (req, res) => {
   try {
@@ -130,26 +134,10 @@ exports.createColeccion = async (req, res) => {
     const { nombre, descuento_default = 0 } = req.body;
 
     // Validaciones
-    if (!nombre || nombre.trim() === '') {
+    if (!nombre) {
       return res.status(400).json({
         success: false,
-        message: 'nombre is required'
-      });
-    }
-
-    if (nombre.length > 100) {
-      return res.status(400).json({
-        success: false,
-        message: 'nombre must be 100 characters or less'
-      });
-    }
-
-    // Validar descuento_default
-    const descuento = parseFloat(descuento_default);
-    if (isNaN(descuento) || descuento < 0 || descuento > 1) {
-      return res.status(400).json({
-        success: false,
-        message: 'descuento_default must be between 0 and 1'
+        message: 'Missing required field: nombre'
       });
     }
 
@@ -159,32 +147,17 @@ exports.createColeccion = async (req, res) => {
     });
 
     if (!marca) {
-      return res.status(404).json({
-        success: false,
-        message: 'Marca not found'
-      });
-    }
-
-    // Verificar si ya existe una colección con el mismo nombre para esta marca
-    const existing = await prisma.coleccion.findFirst({
-      where: {
-        id_marca: parseInt(marcaId),
-        nombre: nombre.trim().toUpperCase()
-      }
-    });
-
-    if (existing) {
       return res.status(400).json({
         success: false,
-        message: 'A coleccion with this name already exists for this marca'
+        message: 'Marca not found'
       });
     }
 
     const coleccion = await prisma.coleccion.create({
       data: {
         id_marca: parseInt(marcaId),
-        nombre: nombre.trim().toUpperCase(),
-        descuento_default: descuento
+        nombre: nombre.trim(),
+        descuento_default
       },
       include: {
         marca: true
@@ -211,7 +184,7 @@ exports.createColeccion = async (req, res) => {
 exports.updateColeccion = async (req, res) => {
   try {
     const { id } = req.params;
-    const { nombre, descuento_default, id_marca } = req.body;
+    const { nombre, descuento_default } = req.body;
 
     // Verificar que la colección existe
     const existing = await prisma.coleccion.findUnique({
@@ -225,50 +198,10 @@ exports.updateColeccion = async (req, res) => {
       });
     }
 
-    // Preparar datos de actualización
+    // Preparar datos de actualización (solo campos enviados)
     const updateData = {};
-
-    if (nombre !== undefined) {
-      if (nombre.trim() === '') {
-        return res.status(400).json({
-          success: false,
-          message: 'nombre cannot be empty'
-        });
-      }
-      if (nombre.length > 100) {
-        return res.status(400).json({
-          success: false,
-          message: 'nombre must be 100 characters or less'
-        });
-      }
-      updateData.nombre = nombre.trim().toUpperCase();
-    }
-
-    if (descuento_default !== undefined) {
-      const descuento = parseFloat(descuento_default);
-      if (isNaN(descuento) || descuento < 0 || descuento > 1) {
-        return res.status(400).json({
-          success: false,
-          message: 'descuento_default must be between 0 and 1'
-        });
-      }
-      updateData.descuento_default = descuento;
-    }
-
-    if (id_marca !== undefined) {
-      // Verificar que la nueva marca existe
-      const marca = await prisma.marca.findUnique({
-        where: { id_marca: parseInt(id_marca) }
-      });
-
-      if (!marca) {
-        return res.status(404).json({
-          success: false,
-          message: 'Marca not found'
-        });
-      }
-      updateData.id_marca = parseInt(id_marca);
-    }
+    if (nombre !== undefined) updateData.nombre = nombre.trim();
+    if (descuento_default !== undefined) updateData.descuento_default = descuento_default;
 
     const coleccion = await prisma.coleccion.update({
       where: { id_coleccion: parseInt(id) },
@@ -299,25 +232,12 @@ exports.deleteColeccion = async (req, res) => {
   try {
     const { id } = req.params;
 
-    // Verificar que la colección existe
-    const coleccion = await prisma.coleccion.findUnique({
-      where: { id_coleccion: parseInt(id) },
-      include: {
-        _count: {
-          select: { telas: true }
-        }
-      }
+    // Verificar que no haya telas asociadas
+    const telasCount = await prisma.tela.count({
+      where: { id_coleccion: parseInt(id) }
     });
 
-    if (!coleccion) {
-      return res.status(404).json({
-        success: false,
-        message: 'Coleccion not found'
-      });
-    }
-
-    // Verificar que no tenga telas asociadas
-    if (coleccion._count.telas > 0) {
+    if (telasCount > 0) {
       return res.status(400).json({
         success: false,
         message: 'Cannot delete coleccion with existing telas'

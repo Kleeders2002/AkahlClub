@@ -41,6 +41,13 @@ router.post('/calculate', pricingController.calculatePrice)
 router.post('/calculate-all', pricingController.calculateAllPrices)
 
 /**
+ * @route   GET /api/pricing/quotations
+ * @desc    Obtener historial de cotizaciones
+ * @access  Admin only
+ */
+router.get('/quotations', authMiddleware, adminMiddleware, pricingController.getQuotations)
+
+/**
  * @route   GET /api/pricing/internal-view
  * @desc    Obtener vista interna de telas con costos completos
  * @access  Admin only
