@@ -23,6 +23,13 @@ const PIN_CONFIG = {
     role: 'ADMIN',
     name: 'Administrador',
     permissions: ['quotations', 'admin']
+  },
+
+  // PIN de Administrador AKAHL - Acceso completo
+  '0108': {
+    role: 'ADMIN',
+    name: 'Administrador AKAHL',
+    permissions: ['quotations', 'admin']
   }
 };
 
