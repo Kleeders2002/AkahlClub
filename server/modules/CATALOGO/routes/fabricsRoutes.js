@@ -20,11 +20,11 @@ const router = express.Router();
 router.get('/', fabricController.getAllFabrics);
 
 /**
- * @route   GET /api/catalogo/fabrics/code/:code
- * @desc    Buscar tela por código
- * @access  Público (CATÁLOGO usa PIN local)
+ * @route   POST /api/catalogo/fabrics
+ * @desc    Crear nueva tela
+ * @access  Admin only
  */
-router.get('/code/:code', fabricController.getFabricByCode);
+router.post('/', authMiddleware, _adminMiddleware, fabricController.createFabric);
 
 /**
  * @route   GET /api/catalogo/fabrics/search
@@ -34,25 +34,9 @@ router.get('/code/:code', fabricController.getFabricByCode);
 router.get('/search', fabricController.searchFabrics);
 
 /**
- * @route   POST /api/catalogo/fabrics
- * @desc    Crear nueva tela
- * @access  Admin only
+ * ⚠️ IMPORTANTE: Las rutas con palabras específicas (batch, code) DEBEN ir antes de :id
+ * Si no, Express interpretará /batch como un :id con valor "batch"
  */
-router.post('/', authMiddleware, _adminMiddleware, fabricController.createFabric);
-
-/**
- * @route   PUT /api/catalogo/fabrics/:id
- * @desc    Actualizar tela
- * @access  Admin only
- */
-router.put('/:id', authMiddleware, _adminMiddleware, fabricController.updateFabric);
-
-/**
- * @route   DELETE /api/catalogo/fabrics/:id
- * @desc    Eliminar tela
- * @access  Admin only
- */
-router.delete('/:id', authMiddleware, _adminMiddleware, fabricController.deleteFabric);
 
 /**
  * @route   POST /api/catalogo/fabrics/batch
@@ -74,5 +58,26 @@ router.put('/batch', authMiddleware, _adminMiddleware, fabricController.updateFa
  * @access  Admin only
  */
 router.delete('/batch', authMiddleware, _adminMiddleware, fabricController.deleteFabricsBatch);
+
+/**
+ * @route   GET /api/catalogo/fabrics/code/:code
+ * @desc    Buscar tela por código
+ * @access  Público (CATÁLOGO usa PIN local)
+ */
+router.get('/code/:code', fabricController.getFabricByCode);
+
+/**
+ * @route   PUT /api/catalogo/fabrics/:id
+ * @desc    Actualizar tela
+ * @access  Admin only
+ */
+router.put('/:id', authMiddleware, _adminMiddleware, fabricController.updateFabric);
+
+/**
+ * @route   DELETE /api/catalogo/fabrics/:id
+ * @desc    Eliminar tela
+ * @access  Admin only
+ */
+router.delete('/:id', authMiddleware, _adminMiddleware, fabricController.deleteFabric);
 
 module.exports = router;

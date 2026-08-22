@@ -57,7 +57,9 @@
       "Bash(git reset *)",
       "Bash(git commit -m ' *)",
       "Bash(git commit *)",
-      "Bash(git commit -m 'refactor: Eliminar columna descuento_default de Coleccion *)"
+      "Bash(git commit -m 'refactor: Eliminar columna descuento_default de Coleccion *)",
+      "Bash(git commit -m 'feat: Agregar campo disponibilidad a Tela *)",
+      "Bash(git commit -m 'fix: Corregir orden de rutas en fabricsRoutes para evitar conflictos *)"
     ]
   }
 }
