@@ -164,6 +164,7 @@ model Tela {
   precio_por_yarda  Decimal  @db.Decimal(10, 2)   // Precio de lista por yarda
   descuento         Decimal  @default(0) @db.Decimal(5, 2)  // 0.35 = 35%
   precio_neto       Decimal  @db.Decimal(10, 2)   // Computed: precio_por_yarda * (1 - descuento)
+  disponibilidad    Boolean  @default(true)       // true = disponible, false = no disponible
 
   // Timestamps
   createdAt         DateTime @default(now())

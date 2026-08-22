@@ -131,7 +131,8 @@ exports.createFabric = async (req, res) => {
       id_coleccion,
       codigo,
       precio_por_yarda,
-      descuento = 0
+      descuento = 0,
+      disponibilidad = true
     } = req.body
 
     // Validaciones
@@ -163,7 +164,8 @@ exports.createFabric = async (req, res) => {
         codigo: codigo.toUpperCase(),
         precio_por_yarda,
         descuento,
-        precio_neto
+        precio_neto,
+        disponibilidad
       },
       include: {
         coleccion: {
@@ -199,7 +201,8 @@ exports.updateFabric = async (req, res) => {
       id_coleccion,
       codigo,
       precio_por_yarda,
-      descuento
+      descuento,
+      disponibilidad
     } = req.body
 
     // Verificar que la tela existe
@@ -230,6 +233,7 @@ exports.updateFabric = async (req, res) => {
       const precioValue = precio_por_yarda !== undefined ? precio_por_yarda : existing.precio_por_yarda
       updateData.precio_neto = precioValue * (1 - descuento)
     }
+    if (disponibilidad !== undefined) updateData.disponibilidad = disponibilidad
 
     const tela = await prisma.tela.update({
       where: { id_tela: parseInt(id) },
@@ -303,7 +307,7 @@ exports.deleteFabric = async (req, res) => {
  */
 exports.createFabricsBatch = async (req, res) => {
   try {
-    const { id_coleccion, codigos, precio_por_yarda, descuento = 0 } = req.body
+    const { id_coleccion, codigos, precio_por_yarda, descuento = 0, disponibilidad = true } = req.body
 
     // Validaciones
     if (!id_coleccion || !codigos || !Array.isArray(codigos) || !precio_por_yarda) {
@@ -354,7 +358,8 @@ exports.createFabricsBatch = async (req, res) => {
             codigo: codigoUpper,
             precio_por_yarda,
             descuento,
-            precio_neto
+            precio_neto,
+            disponibilidad
           }
         })
 
@@ -389,7 +394,7 @@ exports.createFabricsBatch = async (req, res) => {
  */
 exports.updateFabricsBatch = async (req, res) => {
   try {
-    const { ids, precio_por_yarda, descuento } = req.body
+    const { ids, precio_por_yarda, descuento, disponibilidad } = req.body
 
     // Validaciones
     if (!ids || !Array.isArray(ids) || ids.length === 0) {
@@ -399,10 +404,10 @@ exports.updateFabricsBatch = async (req, res) => {
       })
     }
 
-    if (precio_por_yarda === undefined && descuento === undefined) {
+    if (precio_por_yarda === undefined && descuento === undefined && disponibilidad === undefined) {
       return res.status(400).json({
         success: false,
-        message: 'At least one field to update must be provided (precio_por_yarda or descuento)'
+        message: 'At least one field to update must be provided (precio_por_yarda, descuento or disponibilidad)'
       })
     }
 
@@ -435,6 +440,7 @@ exports.updateFabricsBatch = async (req, res) => {
           const precioValue = precio_por_yarda !== undefined ? precio_por_yarda : existing.precio_por_yarda
           updateData.precio_neto = precioValue * (1 - descuento)
         }
+        if (disponibilidad !== undefined) updateData.disponibilidad = disponibilidad
 
         const tela = await prisma.tela.update({
           where: { id_tela: parseInt(id) },
