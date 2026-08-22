@@ -131,7 +131,7 @@ exports.getColeccionById = async (req, res) => {
 exports.createColeccion = async (req, res) => {
   try {
     const { marcaId } = req.params;
-    const { nombre, descuento_default = 0 } = req.body;
+    const { nombre } = req.body;
 
     // Validaciones
     if (!nombre) {
@@ -156,8 +156,7 @@ exports.createColeccion = async (req, res) => {
     const coleccion = await prisma.coleccion.create({
       data: {
         id_marca: parseInt(marcaId),
-        nombre: nombre.trim(),
-        descuento_default
+        nombre: nombre.trim()
       },
       include: {
         marca: true
@@ -184,7 +183,7 @@ exports.createColeccion = async (req, res) => {
 exports.updateColeccion = async (req, res) => {
   try {
     const { id } = req.params;
-    const { nombre, descuento_default } = req.body;
+    const { nombre } = req.body;
 
     // Verificar que la colección existe
     const existing = await prisma.coleccion.findUnique({
@@ -201,7 +200,6 @@ exports.updateColeccion = async (req, res) => {
     // Preparar datos de actualización (solo campos enviados)
     const updateData = {};
     if (nombre !== undefined) updateData.nombre = nombre.trim();
-    if (descuento_default !== undefined) updateData.descuento_default = descuento_default;
 
     const coleccion = await prisma.coleccion.update({
       where: { id_coleccion: parseInt(id) },

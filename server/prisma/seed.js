@@ -150,8 +150,7 @@ async function main() {
   const colecciones = [
     {
       id_marca: hsMarca.id_marca,
-      nombre: "SUPERNOVA",
-      descuento_default: 0.35  // 35%
+      nombre: "SUPERNOVA"
     }
   ];
 
@@ -164,7 +163,7 @@ async function main() {
   }
 
   const supernova = await prisma.coleccion.findFirst({ where: { nombre: "SUPERNOVA" } });
-  console.log(`✅ Colección creada: ${supernova.nombre} (descuento: ${(supernova.descuento_default * 100)}%)`);
+  console.log(`✅ Colección creada: ${supernova.nombre}`);
 
   // --- 3. TIPOS DE PRENDA ---
   const tiposPrenda = [

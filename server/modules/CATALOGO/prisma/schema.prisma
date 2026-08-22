@@ -50,7 +50,6 @@ model Coleccion {
   id_coleccion      Int      @id @default(autoincrement())
   id_marca          Int
   nombre            String   @db.VarChar(100)     // "SUPERNOVA", "DRAGONFLY"
-  descuento_default Decimal  @default(0) @db.Decimal(5, 2) // 0.35 = 35% descuento típico
 
   // Timestamps
   createdAt         DateTime @default(now())
