@@ -221,17 +221,15 @@ exports.updateFabric = async (req, res) => {
     const updateData = {}
     if (id_coleccion !== undefined) updateData.id_coleccion = id_coleccion
     if (codigo !== undefined) updateData.codigo = codigo.toUpperCase()
-    if (precio_por_yarda !== undefined) {
-      updateData.precio_por_yarda = precio_por_yarda
-      // Recalcular precio_neto si cambia precio_por_yarda
-      const descuentoValue = descuento !== undefined ? descuento : existing.descuento
-      updateData.precio_neto = precio_por_yarda * (1 - descuentoValue)
-    }
-    if (descuento !== undefined) {
-      updateData.descuento = descuento
-      // Recalcular precio_neto si cambia descuento
-      const precioValue = precio_por_yarda !== undefined ? precio_por_yarda : existing.precio_por_yarda
-      updateData.precio_neto = precioValue * (1 - descuento)
+
+    // Si se actualiza precio o descuento, recalcular precio_neto correctamente
+    if (precio_por_yarda !== undefined || descuento !== undefined) {
+      const finalPrecio = precio_por_yarda !== undefined ? precio_por_yarda : parseFloat(existing.precio_por_yarda)
+      const finalDescuento = descuento !== undefined ? descuento : parseFloat(existing.descuento)
+
+      updateData.precio_por_yarda = finalPrecio
+      updateData.descuento = finalDescuento
+      updateData.precio_neto = finalPrecio * (1 - finalDescuento)
     }
     if (disponibilidad !== undefined) updateData.disponibilidad = disponibilidad
 
@@ -430,17 +428,22 @@ exports.updateFabricsBatch = async (req, res) => {
         }
 
         const updateData = {}
-        if (precio_por_yarda !== undefined) {
-          updateData.precio_por_yarda = precio_por_yarda
-          const descuentoValue = descuento !== undefined ? descuento : existing.descuento
-          updateData.precio_neto = precio_por_yarda * (1 - descuentoValue)
+
+        // Usar los nuevos valores si se proporcionan, si no mantener los existentes
+        const finalPrecio = precio_por_yarda !== undefined ? precio_por_yarda : parseFloat(existing.precio_por_yarda)
+        const finalDescuento = descuento !== undefined ? descuento : parseFloat(existing.descuento)
+
+        // Si se actualiza precio o descuento, recalcular precio_neto correctamente
+        if (precio_por_yarda !== undefined || descuento !== undefined) {
+          updateData.precio_por_yarda = finalPrecio
+          updateData.descuento = finalDescuento
+          updateData.precio_neto = finalPrecio * (1 - finalDescuento)
         }
-        if (descuento !== undefined) {
-          updateData.descuento = descuento
-          const precioValue = precio_por_yarda !== undefined ? precio_por_yarda : existing.precio_por_yarda
-          updateData.precio_neto = precioValue * (1 - descuento)
+
+        // Agregar disponibilidad si se proporciona
+        if (disponibilidad !== undefined) {
+          updateData.disponibilidad = disponibilidad
         }
-        if (disponibilidad !== undefined) updateData.disponibilidad = disponibilidad
 
         const tela = await prisma.tela.update({
           where: { id_tela: parseInt(id) },
