@@ -28,7 +28,8 @@ exports.getPricingConfig = async (req, res) => {
         costo_manufactura: parseFloat(t.costo_manufactura),
         costo_envio: parseFloat(t.costo_envio),
         costo_forro: parseFloat(t.costo_forro),
-        markup: parseFloat(t.markup)
+        markup: parseFloat(t.markup),
+        descuento_no_bespoke: parseFloat(t.descuento_no_bespoke)
       }))
     }
 
@@ -62,7 +63,7 @@ exports.updateTipoPrenda = async (req, res) => {
 
     const resultados = []
     for (const tipo of tipos_prenda) {
-      const { id_tipo_prenda, codigo, yardas_requeridas, costo_manufactura, costo_envio, costo_forro, markup } = tipo
+      const { id_tipo_prenda, codigo, yardas_requeridas, costo_manufactura, costo_envio, costo_forro, markup, descuento_no_bespoke } = tipo
 
       if (!id_tipo_prenda) {
         continue
@@ -74,6 +75,7 @@ exports.updateTipoPrenda = async (req, res) => {
       if (costo_envio !== undefined) updateData.costo_envio = costo_envio
       if (costo_forro !== undefined) updateData.costo_forro = costo_forro
       if (markup !== undefined) updateData.markup = markup
+      if (descuento_no_bespoke !== undefined) updateData.descuento_no_bespoke = descuento_no_bespoke
 
       const resultado = await prisma.tipoPrenda.update({
         where: { id_tipo_prenda },
@@ -179,6 +181,7 @@ exports.calculatePrice = async (req, res) => {
     const costo_envio = parseFloat(tipoPrenda.costo_envio)
     const costo_forro = parseFloat(tipoPrenda.costo_forro)
     const markup = parseFloat(tipoPrenda.markup)
+    const descuento_no_bespoke = parseFloat(tipoPrenda.descuento_no_bespoke)
 
     // Calcular costos
     const costo_tela = precio_neto * yardas_requeridas
@@ -188,6 +191,7 @@ exports.calculatePrice = async (req, res) => {
 
     const resultado = {
       precio_final: Math.round(precio_final * 100) / 100,
+      precio_no_bespoke: Math.round((precio_final - descuento_no_bespoke) * 100) / 100,
       tela: {
         id_tela: tela.id_tela,
         codigo: tela.codigo,
@@ -208,6 +212,7 @@ exports.calculatePrice = async (req, res) => {
         gastos_fijos: Math.round(gastos_fijos * 100) / 100,
         costo_total: Math.round(costo_total * 100) / 100,
         markup: Math.round(markup * 100) / 100,
+        descuento_no_bespoke,
         yardas_requeridas
       }
     }
@@ -377,12 +382,15 @@ exports.calculateAllPrices = async (req, res) => {
     const precio_neto = parseFloat(tela.precio_neto)
 
     // ⚡ CÁLCULO EN MEMORIA: Super rápido, sin queries adicionales
+    // Devuelve precio bespoke y no bespoke en la misma respuesta: el frontend
+    // solo elige cuál mostrar (regla de negocio 100% en el backend/BD)
     const precios = tiposPrenda.map(tipo => {
       const yardas_requeridas = parseFloat(tipo.yardas_requeridas)
       const costo_manufactura = parseFloat(tipo.costo_manufactura)
       const costo_envio = parseFloat(tipo.costo_envio)
       const costo_forro = parseFloat(tipo.costo_forro)
       const markup = parseFloat(tipo.markup)
+      const descuento_no_bespoke = parseFloat(tipo.descuento_no_bespoke)
 
       // Cálculos
       const costo_tela = precio_neto * yardas_requeridas
@@ -394,11 +402,13 @@ exports.calculateAllPrices = async (req, res) => {
         tipo_prenda: tipo.nombre,
         codigo: tipo.codigo,
         precio_final: Math.round(precio_final * 100) / 100,
+        precio_no_bespoke: Math.round((precio_final - descuento_no_bespoke) * 100) / 100,
         desglose: {
           costo_tela: Math.round(costo_tela * 100) / 100,
           gastos_fijos: Math.round(gastos_fijos * 100) / 100,
           costo_total: Math.round(costo_total * 100) / 100,
           markup: Math.round(markup * 100) / 100,
+          descuento_no_bespoke,
           yardas_requeridas
         }
       }
@@ -498,7 +508,8 @@ exports.getMultiplicadores = async (req, res) => {
       costo_manufactura: parseFloat(t.costo_manufactura),
       costo_envio: parseFloat(t.costo_envio),
       costo_forro: parseFloat(t.costo_forro),
-      markup: parseFloat(t.markup)
+      markup: parseFloat(t.markup),
+      descuento_no_bespoke: parseFloat(t.descuento_no_bespoke)
     }))
 
     res.json({
@@ -535,7 +546,7 @@ exports.updateMultiplicadores = async (req, res) => {
     const errors = []
 
     for (const multiplicador of multiplicadores) {
-      const { id_tipo_prenda, yardas_requeridas, costo_manufactura, costo_envio, costo_forro, markup } = multiplicador
+      const { id_tipo_prenda, yardas_requeridas, costo_manufactura, costo_envio, costo_forro, markup, descuento_no_bespoke } = multiplicador
 
       if (!id_tipo_prenda) {
         errors.push({
@@ -566,6 +577,7 @@ exports.updateMultiplicadores = async (req, res) => {
         if (costo_envio !== undefined) updateData.costo_envio = costo_envio
         if (costo_forro !== undefined) updateData.costo_forro = costo_forro
         if (markup !== undefined) updateData.markup = markup
+        if (descuento_no_bespoke !== undefined) updateData.descuento_no_bespoke = descuento_no_bespoke
 
         const resultado = await prisma.tipoPrenda.update({
           where: { id_tipo_prenda },
@@ -580,7 +592,8 @@ exports.updateMultiplicadores = async (req, res) => {
           costo_manufactura: parseFloat(resultado.costo_manufactura),
           costo_envio: parseFloat(resultado.costo_envio),
           costo_forro: parseFloat(resultado.costo_forro),
-          markup: parseFloat(resultado.markup)
+          markup: parseFloat(resultado.markup),
+          descuento_no_bespoke: parseFloat(resultado.descuento_no_bespoke)
         })
       } catch (err) {
         errors.push({

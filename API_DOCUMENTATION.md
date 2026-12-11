@@ -839,17 +839,24 @@ POST /api/catalogo/pricing/calculate-all
         "tipo_prenda": "JACKET",
         "codigo": "jacket",
         "precio_final": 607.50,
-        "desglose": { /* ... */ }
+        "precio_no_bespoke": 482.50,
+        "desglose": { /* incluye descuento_no_bespoke */ }
       },
       {
         "tipo_prenda": "2 PIECES",
         "precio_final": 810,
-        "desglose": { /* ... */ }
+        "precio_no_bespoke": 60,
+        "desglose": { /* incluye descuento_no_bespoke */ }
       }
     ]
   }
 }
 ```
+
+> **Nota:** `precio_no_bespoke = precio_final − descuento_no_bespoke` (configurable por
+> admin en `TipoPrenda.descuento_no_bespoke`, editable vía `POST /api/catalogo/multiplicadores`
+> o `PUT /api/pricing/tipos-prenda`). El frontend solo muestra uno u otro según el toggle
+> de manufactura; no aplica ningún ajuste por su cuenta.
 
 ---
 
